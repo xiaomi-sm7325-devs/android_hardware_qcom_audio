@@ -333,6 +333,9 @@ enum {
 
     /*In Car Communication Usecase*/
     USECASE_ICC_CALL,
+
+    /* Output opened by the audio policy for the spatializer */
+    USECASE_AUDIO_PLAYBACK_SPATIALIZER,
     AUDIO_USECASE_MAX
 };
 

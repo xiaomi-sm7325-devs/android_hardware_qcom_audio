@@ -513,6 +513,7 @@ const char * const use_case_table[AUDIO_USECASE_MAX] = {
     [USECASE_AUDIO_PLAYBACK_REAR_SEAT] = "rear-seat-playback",
     [USECASE_AUDIO_FM_TUNER_EXT] = "fm-tuner-ext",
     [USECASE_ICC_CALL] = "icc-call",
+    [USECASE_AUDIO_PLAYBACK_SPATIALIZER] = "spatializer-playback",
 
     [USECASE_AUDIO_RECORD_BUS] = "audio-record",
     [USECASE_AUDIO_RECORD_BUS_FRONT_PASSENGER] = "front-passenger-record",
@@ -8974,6 +8975,31 @@ int adev_open_output_stream(struct audio_hw_device *dev,
             out->stream.stop = out_stop;
             out->stream.create_mmap_buffer = out_create_mmap_buffer;
             out->stream.get_mmap_position = out_get_mmap_position;
+        } else if ((out->flags & AUDIO_OUTPUT_FLAG_FAST) &&
+                   (out->flags & AUDIO_OUTPUT_FLAG_DEEP_BUFFER)) {
+            /*
+             * HIDL HALs before 7.1 have no AUDIO_OUTPUT_FLAG_SPATIALIZER, so
+             * the audio policy opens the spatializer output with FAST and
+             * DEEP_BUFFER together. Taking it down the FAST path would make it
+             * the low latency usecase, which is the primary output, and the
+             * open would fail. Give it its own usecase and front end instead,
+             * and refuse it when the platform info file has no pcm id for it.
+             */
+            if (platform_get_pcm_device_id(USECASE_AUDIO_PLAYBACK_SPATIALIZER,
+                                           PCM_PLAYBACK) < 0) {
+                ALOGE("%s: no pcm device for the spatializer output", __func__);
+                ret = -EINVAL;
+                goto error_open;
+            }
+            out->usecase = USECASE_AUDIO_PLAYBACK_SPATIALIZER;
+            out->config = pcm_config_deep_buffer;
+            out->config.period_size = get_output_period_size(config->sample_rate, out->format,
+                                                 channels, DEEP_BUFFER_OUTPUT_PERIOD_DURATION);
+            if (out->config.period_size <= 0) {
+                ALOGE("Invalid configuration period size is not valid");
+                ret = -EINVAL;
+                goto error_open;
+            }
         } else if (out->flags & AUDIO_OUTPUT_FLAG_FAST) {
             out->usecase = USECASE_AUDIO_PLAYBACK_LOW_LATENCY;
             out->hal_output_suspend_supported =
