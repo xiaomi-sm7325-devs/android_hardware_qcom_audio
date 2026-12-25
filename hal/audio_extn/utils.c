@@ -788,6 +788,16 @@ void audio_extn_utils_update_stream_output_app_type_cfg(void *platform,
     struct stream_format *sf_info;
     char value[PROPERTY_VALUE_MAX] = {0};
 
+    /*
+     * The spatializer output comes with FAST and DEEP_BUFFER (see
+     * adev_open_output_stream). No output profile has both, so it would get
+     * the primary app type, while effects that run in the DSP, like Dolby
+     * DAP, send their calibration to the deep buffer app types. Look it up
+     * as deep buffer.
+     */
+    if ((flags & AUDIO_OUTPUT_FLAG_FAST) && (flags & AUDIO_OUTPUT_FLAG_DEEP_BUFFER))
+        flags = AUDIO_OUTPUT_FLAG_DEEP_BUFFER;
+
     if (compare_device_type(devices, AUDIO_DEVICE_OUT_SPEAKER)) {
         int bw = platform_get_snd_device_bit_width(SND_DEVICE_OUT_SPEAKER);
         if ((-ENOSYS != bw) && (bit_width > (uint32_t)bw))
@@ -1454,6 +1464,7 @@ static int send_app_type_cfg_for_device(struct audio_device *adev,
     }
     if ((usecase->id != USECASE_AUDIO_PLAYBACK_DEEP_BUFFER) &&
         (usecase->id != USECASE_AUDIO_PLAYBACK_WITH_HAPTICS) &&
+        (usecase->id != USECASE_AUDIO_PLAYBACK_SPATIALIZER) &&
         (usecase->id != USECASE_AUDIO_PLAYBACK_LOW_LATENCY) &&
         (usecase->id != USECASE_AUDIO_PLAYBACK_MULTI_CH) &&
         (usecase->id != USECASE_AUDIO_PLAYBACK_ULL) &&
