@@ -8622,6 +8622,8 @@ static void set_audiocal(void *platform, struct str_parms *parms, char *value, i
             goto done_key_audcal;
         }
 
+        /* platform_get_output_snd_device() reads more of it than is set here */
+        memset(&out, 0, sizeof(out));
         list_init(&out.device_list);
         if (cal.dev_id) {
           if (audio_is_input_device(cal.dev_id)) {

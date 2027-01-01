@@ -11147,6 +11147,7 @@ static int adev_close(hw_device_t *device)
     pthread_mutex_lock(&adev_init_lock);
 
     if ((--audio_device_ref_count) == 0) {
+        audio_extn_hal_socket_deinit();
          if (audio_extn_spkr_prot_is_enabled())
              audio_extn_spkr_prot_deinit();
         if (amplifier_close() != 0)
@@ -11714,6 +11715,8 @@ static int adev_open(const hw_module_t *module, const char *name,
               __func__, mixer_ctl_name);
         adev->use_old_pspd_mix_ctrl = true;
     }
+
+    audio_extn_hal_socket_init(adev);
 
     ALOGD("%s: exit", __func__);
     return 0;
