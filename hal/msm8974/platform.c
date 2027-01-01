@@ -8585,6 +8585,33 @@ static int parse_audiocal_cfg(struct str_parms *parms, acdb_audio_cal_cfg_t *cal
     return ret;
 }
 
+/*
+ * b64_pton() wants the '=' padding, but not every client sends it: libmisoundfx
+ * leaves it out. Put it back before decoding.
+ */
+static int decode_audiocal(const char *value, uint8_t *data, size_t size)
+{
+    size_t len = strlen(value);
+    size_t pad = (4 - len % 4) % 4;
+    char *padded;
+    int ret;
+
+    /* One character left over is not valid base64, with or without padding */
+    if (pad == 0 || pad == 3)
+        return b64_pton(value, data, size);
+
+    padded = (char *)malloc(len + pad + 1);
+    if (padded == NULL)
+        return -ENOMEM;
+
+    memcpy(padded, value, len);
+    memset(padded + len, '=', pad);
+    padded[len + pad] = '\0';
+    ret = b64_pton(padded, data, size);
+    free(padded);
+    return ret;
+}
+
 static void set_audiocal(void *platform, struct str_parms *parms, char *value, int len) {
     struct platform_data *my_data = (struct platform_data *)platform;
     struct stream_out out;
@@ -8616,7 +8643,7 @@ static void set_audiocal(void *platform, struct str_parms *parms, char *value, i
             ALOGE("[%s] memory allocation failed for %d",__func__, dlen);
             goto done_key_audcal;
         }
-        dlen = b64_pton(value, dptr, dlen);
+        dlen = decode_audiocal(value, dptr, dlen);
         if(dlen<=0) {
             ALOGE("[%s] data decoding failed %d", __func__, dlen);
             goto done_key_audcal;
